@@ -1,4 +1,4 @@
-# Clash 全局看板 (Clash Monitor Pro) 使用说明书
+# Clash Verge 全局看板 (Clash Monitor Pro) 使用说明书
 
 这是一个纯前端的 Clash 节点质量监控面板，直接在浏览器中打开即可运行。它能够长效、静默地评估你代理节点的真实稳定性，帮你找出最优质的节点。
 
