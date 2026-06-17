@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clash 全局看板 | 终极完全体</title>
+<style>
+  :root {
+    --bg: #0d0f10; --panel: #141618; --border: #2a2d30; --hover: #1c1f21;
+    --text-main: #e8eaec; --text-muted: #9aa0a8; --text-dim: #5c6370;
+    --green: #3ddc84; --green-bg: rgba(61,220,132,0.1);
+    --yellow: #f0a500; --orange: #ff7b54; --red: #e05252; --black: #000000; --gray: #242729;
+    --font: 'Segoe UI', system-ui, sans-serif;
+    --font-mono: Consolas, 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text-main); font-family: var(--font); font-size: 13px; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+  
+  /* Topbar */
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .logo { font-family: var(--font-mono); font-weight: bold; color: var(--green); letter-spacing: 1px; }
+  input, select { background: var(--hover); border: 1px solid var(--border); color: var(--text-main); padding: 4px 8px; border-radius: 4px; font-family: var(--font-mono); outline: none; font-size: 12px;}
+  button { background: var(--hover); border: 1px solid var(--border); color: var(--text-main); padding: 5px 12px; border-radius: 4px; cursor: pointer; transition: 0.2s; font-size: 12px; }
+  button:hover { border-color: var(--text-muted); background: var(--border); }
+  .btn-burst { background: rgba(240, 165, 0, 0.15); border-color: rgba(240, 165, 0, 0.5); color: var(--yellow); font-weight: bold; }
+  .btn-burst:hover { background: rgba(240, 165, 0, 0.25); }
+  .btn-sleep { background: rgba(61, 220, 132, 0.15); border-color: rgba(61, 220, 132, 0.5); color: var(--green); font-weight: bold; }
+  .btn-sleep:hover { background: rgba(61, 220, 132, 0.25); }
+  .status-text { margin-left: auto; color: var(--text-muted); display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px;}
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot.err { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .dot.sleep { background: var(--text-dim); }
+
+  /* Layout */
+  .main { display: flex; flex: 1; overflow: hidden; }
+  
+  /* Sidebar */
+  .sidebar { width: 260px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
+  .sb-top { padding: 10px; border-bottom: 1px solid var(--border); }
+  .gfilters { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; margin-bottom: 6px; }
+  .gf { background: transparent; border: 1px solid var(--border); color: var(--text-muted); font-size: 10px; padding: 2px 6px; border-radius: 12px; cursor: pointer; }
+  .gf.on { background: var(--hover); color: var(--text-main); border-color: var(--text-muted); }
+  .sel-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted); }
+  .nlist { flex: 1; overflow-y: auto; padding: 4px 0; }
+  .glabel { padding: 6px 10px; font-size: 11px; color: var(--text-dim); cursor: pointer; background: var(--hover); user-select: none; }
+  .ni { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; border-left: 2px solid transparent; }
+  .ni:hover { background: var(--hover); }
+  .ni.on { background: var(--green-bg); border-left-color: var(--green); }
+  .nchk { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--text-dim); display: flex; align-items: center; justify-content: center; }
+  .ni.on .nchk { background: var(--green); border-color: var(--green); }
+  .chksvg { display: none; width: 10px; height: 10px; }
+  .ni.on .chksvg { display: block; }
+  .nname { font-size: 12px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Content */
+  .content { flex: 1; overflow-y: auto; padding: 20px; background: var(--bg); }
+  .tips { color: var(--text-muted); margin-bottom: 15px; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+  th { text-align: left; padding: 12px 15px; background: rgba(255,255,255,0.03); color: var(--text-muted); font-weight: normal; font-size: 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 15px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: 13px; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--hover); }
+  
+  /* Badges & Elements */
+  .td-name { display: flex; align-items: center; gap: 8px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trophy { font-size: 14px; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; }
+  .badge.g { color: var(--green); font-weight: bold; }
+  .badge.y { color: var(--yellow); }
+  .badge.r { color: var(--red); }
+  .badge.b { color: var(--text-dim); }
+  .circle { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .circle.g { background: var(--green); }
+  .circle.y { background: var(--yellow); }
+  .circle.r { background: var(--red); }
+  .circle.b { background: var(--black); border: 1px solid var(--text-dim); }
+  
+  .heatmap { display: flex; gap: 3px; align-items: center; }
+  .box { width: 14px; height: 14px; border-radius: 2px; }
+  .box.g { background: var(--green); }
+  .box.y { background: var(--yellow); }
+  .box.o { background: var(--orange); } /* 新增橙色 */
+  .box.r { background: var(--red); }
+  .box.b { background: var(--black); border: 1px solid var(--border); }
+  .box.w { background: var(--gray); }
+  
+  .btn-reset { background: transparent; border: 1px solid transparent; color: var(--text-dim); padding: 4px; font-size: 14px; }
+  .btn-reset:hover { color: var(--text-main); border-color: var(--border); background: var(--bg); }
+  .sub-text { font-size: 11px; color: var(--text-dim); margin-left: 6px; font-weight: normal; }
+  
+  /* Realtime Flash effect */
+  @keyframes flash { 0% { opacity: 0.3; } 100% { opacity: 1; } }
+  .latest-ping { animation: flash 0.3s ease-in-out; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">CLASH/MONITOR</div>
+  <input id="cfgHost" value="127.0.0.1:9097" placeholder="host:port" style="width: 130px;">
+  <input id="cfgSecret" value="" placeholder="密钥" type="password" style="width: 80px;">
+  <button onclick="initApp()">1. 获取节点</button>
+  
+  <span style="margin-left: 10px; color: var(--text-muted); font-size: 12px;">频次:</span>
+  <select id="cfgInterval">
+    <option value="5000">5秒</option>
+    <option value="10000" selected>10秒</option>
+    <option value="30000">30秒</option>
+  </select>
+  
+  <span style="color: var(--text-muted); font-size: 12px;">并发:</span>
+  <select id="cfgConcur">
+    <option value="3">3</option>
+    <option value="5" selected>5</option>
+    <option value="8">8</option>
+  </select>
+
+  <span style="margin-left: 10px; color: var(--text-muted); font-size: 12px;">火力时长:</span>
+  <select id="cfgBurstTime">
+    <option value="1">1分钟</option>
+    <option value="3">3分钟</option>
+    <option value="5" selected>5分钟</option>
+  </select>
+
+  <button class="btn-burst" id="btnBurst" onclick="toggleMode('BURST')" style="display:none; margin-left: 10px;">▶ 开始火力全开</button>
+  <button class="btn-sleep" id="btnSleep" onclick="toggleMode('SLEEP')" style="display:none; margin-left: 10px;">⏸ 停止 (切回潜伏)</button>
+  
+  <div class="status-text">
+    <div class="dot sleep" id="sysDot"></div>
+    <span id="sysStatus">等待获取节点...</span>
+  </div>
+</div>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="sb-top">
+      <input id="searchQ" placeholder="搜索节点..." style="width:100%" oninput="renderSidebar()">
+      <div class="gfilters" id="gfilters"></div>
+      <div class="sel-row">
+        <span id="selCnt">已选 0 个</span>
+        <div>
+          <button style="padding: 2px 6px; font-size: 10px;" onclick="selGroup()">选本组</button>
+          <button style="padding: 2px 6px; font-size: 10px;" onclick="clearSel()">清空</button>
+        </div>
+      </div>
+    </div>
+    <div class="nlist" id="nlist">
+      <div style="padding: 20px; text-align: center; color: var(--text-dim); font-size: 11px;">请先点击上方获取节点</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="tips">
+      💡 提示：高频测速时看【实时(刚刚)】感受脉搏波动；挑选节点看【近 1 小时】平均稳定性。
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>节点名称</th>
+          <th>实时 (刚刚)</th>
+          <th>近 1 小时 (分桶计算)</th>
+          <th>近 24 小时 (全局长效)</th>
+          <th>7 天存活热力图 (近->远)</th>
+          <th>清除</th>
+        </tr>
+      </thead>
+      <tbody id="tbody">
+        <tr><td colspan="6" style="text-align: center; padding: 40px; color: var(--text-dim);">勾选左侧节点后，将在下次测速时显示</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. 数据结构与 IndexedDB
+// ==========================================
+let db;
+let historyMap = {}; 
+const DB_NAME = 'ClashMonitorPro';
+const STORE_NAME = 'ping_logs';
+
+let allNodes = {}; 
+let groups = {}; 
+let selected = new Set(JSON.parse(localStorage.getItem('clash_selected') || '[]'));
+let groupFilter = 'ALL';
+let collapseState = {};
+
+function initDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => {
+      let d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE_NAME)) {
+        let st = d.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+        st.createIndex('node', 'node', { unique: false });
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(); };
+    req.onerror = e => reject(e);
+  });
+}
+
+function loadData() {
+  return new Promise(resolve => {
+    historyMap = {};
+    const limit = Date.now() - 7 * 24 * 3600 * 1000;
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    tx.objectStore(STORE_NAME).openCursor().onsuccess = e => {
+      const cur = e.target.result;
+      if (cur) {
+        if (cur.value.time < limit) cur.delete();
+        else {
+          const n = cur.value.node;
+          if (!historyMap[n]) historyMap[n] = [];
+          historyMap[n].push({ t: cur.value.time, v: cur.value.delay });
+        }
+        cur.continue();
+      } else resolve();
+    };
+  });
+}
+
+function savePing(node, delay, time) {
+  if (!historyMap[node]) historyMap[node] = [];
+  historyMap[node].push({ t: time, v: delay });
+  db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).add({ node, delay, time });
+}
+
+function resetNode(nodeName) {
+  if (!confirm(`确定抹除「${nodeName}」的历史脏数据吗？`)) return;
+  historyMap[nodeName] = [];
+  const st = db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME);
+  st.index('node').openCursor(IDBKeyRange.only(nodeName)).onsuccess = e => {
+    const cur = e.target.result;
+    if (cur) { cur.delete(); cur.continue(); }
+  };
+  renderTable();
+}
+
+// ==========================================
+// 2. 左侧节点获取与渲染
+// ==========================================
+const hdr = () => {
+  const s = document.getElementById('cfgSecret').value.trim();
+  return s ? { 'Authorization': 'Bearer ' + s } : {};
+};
+const getBase = () => 'http://' + document.getElementById('cfgHost').value.trim();
+
+async function initApp() {
+  document.getElementById('sysStatus').textContent = "获取节点中...";
+  await initDB();
+  await loadData();
+  
+  try {
+    const r = await fetch(getBase() + '/proxies', { headers: hdr() });
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    parseNodes(d.proxies);
+    
+    document.getElementById('btnBurst').style.display = '';
+    document.getElementById('sysDot').className = 'dot sleep';
+    document.getElementById('sysStatus').textContent = "节点就绪。请勾选并在上方控制引擎。";
+    
+    if(engineState === 'STOPPED') toggleMode('SLEEP');
+    
+  } catch (e) {
+    document.getElementById('sysDot').className = 'dot err';
+    document.getElementById('sysStatus').textContent = "连接失败，请检查端口或密钥";
+  }
+}
+
+function parseNodes(proxies) {
+  allNodes = {}; groups = {};
+  const bad = ['Selector', 'URLTest', 'Fallback', 'LoadBalance', 'Direct', 'Reject', 'Compatible', 'Pass'];
+  
+  for (const [n, p] of Object.entries(proxies)) {
+    if (p.all && Array.isArray(p.all)) {
+      const m = p.all.filter(x => proxies[x] && !bad.includes(proxies[x].type));
+      if (m.length) groups[n] = m;
+    }
+  }
+  for (const [n, p] of Object.entries(proxies)) {
+    if (!bad.includes(p.type) && p.type) {
+      allNodes[n] = { name: n, type: p.type, group: null };
+    }
+  }
+  for (const [g, m] of Object.entries(groups)) {
+    m.forEach(x => { if (allNodes[x]) allNodes[x].group = g; });
+  }
+
+  // 自动清理：如果已选中的节点在新配置中不存在，则自动剔除，防止出现幽灵节点和持续测速超时
+  for (const n of selected) {
+    if (!allNodes[n]) {
+      selected.delete(n);
+    }
+  }
+  saveSelected();
+
+  renderGroupFilters();
+  renderSidebar();
+  renderTable(); // 刷新右侧表格
+}
+
+function renderGroupFilters() {
+  document.getElementById('gfilters').innerHTML = ['ALL', ...Object.keys(groups)].map(g => 
+    `<button class="gf${groupFilter===g?' on':''}" onclick="setGF('${g.replace(/'/g,"\\'")}')">${g==='ALL'?'全部':(g.length>6?g.slice(0,6)+'..':g)}</button>`
+  ).join('');
+}
+
+function setGF(g) { groupFilter = g; renderGroupFilters(); renderSidebar(); }
+
+function renderSidebar() {
+  const q = document.getElementById('searchQ').value.toLowerCase();
+  const el = document.getElementById('nlist');
+  const gkeys = groupFilter === 'ALL' ? Object.keys(groups) : [groupFilter];
+  let html = '';
+  
+  for (const g of gkeys) {
+    const members = (groups[g]||[]).filter(n => allNodes[n] && (!q || n.toLowerCase().includes(q)));
+    if (!members.length) continue;
+    
+    const col = collapseState[g];
+    html += `<div class="glabel" onclick="toggleCol('${g.replace(/'/g,"\\'")}')">${col?'▶':'▼'} ${g} (${members.length})</div>`;
+    if (!col) {
+      for (const name of members) {
+        const safe = name.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+        const sel = selected.has(name) ? ' on' : '';
+        html += `<div class="ni${sel}" onclick="toggleNode('${safe}')">
+          <div class="nchk"><svg class="chksvg" viewBox="0 0 9 9" fill="none" stroke="white" stroke-width="1.5"><polyline points="1,4.5 3.5,7 8,2"/></svg></div>
+          <div class="nname" title="${safe}">${safe}</div>
+        </div>`;
+      }
+    }
+  }
+  el.innerHTML = html;
+  document.getElementById('selCnt').textContent = `已选 ${selected.size} 个`;
+}
+
+function toggleCol(g) { collapseState[g] = !collapseState[g]; renderSidebar(); }
+function saveSelected() { localStorage.setItem('clash_selected', JSON.stringify([...selected])); }
+function toggleNode(n) { selected.has(n) ? selected.delete(n) : selected.add(n); saveSelected(); renderSidebar(); renderTable(); }
+function selGroup() {
+  (groupFilter==='ALL'?Object.keys(allNodes):(groups[groupFilter]||[])).forEach(n=>{if(allNodes[n])selected.add(n);});
+  saveSelected(); renderSidebar(); renderTable();
+}
+function clearSel() { selected.clear(); saveSelected(); renderSidebar(); renderTable(); }
+
+// ==========================================
+// 3. 引擎调度 (随开随停 + 自动刹车)
+// ==========================================
+let engineState = 'STOPPED'; 
+let timer = null;
+let autoSleepTimer = null; 
+
+function toggleMode(targetMode) {
+  if (Object.keys(allNodes).length === 0) return alert("请先获取节点！");
+  
+  clearTimeout(timer);
+  clearTimeout(autoSleepTimer); 
+  engineState = targetMode;
+  
+  if (engineState === 'BURST') {
+    document.getElementById('btnBurst').style.display = 'none';
+    document.getElementById('btnSleep').style.display = '';
+    
+    // 读取时长，到点自动切回潜伏模式
+    const burstMinutes = parseInt(document.getElementById('cfgBurstTime').value) || 5;
+    autoSleepTimer = setTimeout(() => {
+      if (engineState === 'BURST') {
+        toggleMode('SLEEP');
+      }
+    }, burstMinutes * 60 * 1000); 
+    
+  } else {
+    document.getElementById('btnBurst').style.display = '';
+    document.getElementById('btnSleep').style.display = 'none';
+  }
+  
+  scheduleNext(0); 
+}
+
+function scheduleNext(forceDelay) {
+  if (engineState === 'STOPPED') return;
+  
+  let nextDelay = 0;
+  if (engineState === 'BURST') {
+    nextDelay = parseInt(document.getElementById('cfgInterval').value) || 10000;
+  } else {
+    // 潜伏模式：防封锁随机探测 5 ~ 10 分钟 (满足每小时 6~12 次的真实采样需求)
+    nextDelay = Math.floor(Math.random() * (10-5+1) + 5) * 60 * 1000;
+  }
+  nextDelay = forceDelay !== undefined ? forceDelay : nextDelay;
+
+  updateStatusUI(nextDelay);
+  
+  timer = setTimeout(async () => {
+    await runPollCycle();
+    scheduleNext(); 
+  }, nextDelay);
+}
+
+function updateStatusUI(delayMs) {
+  const dt = document.getElementById('sysDot');
+  const txt = document.getElementById('sysStatus');
+  if (engineState === 'BURST') {
+    dt.className = 'dot ok';
+    txt.innerHTML = `⚡ 火力全开中 | 每 ${delayMs/1000} 秒发包`;
+  } else {
+    dt.className = 'dot sleep';
+    txt.innerHTML = `🌙 潜伏挂机中 | 下次唤醒: 约 ${Math.round(delayMs/60000)} 分钟后`;
+  }
+}
+
+async function runPollCycle() {
+  if (selected.size === 0) return; 
+  
+  const base = getBase();
+  try {
+    const r = await fetch(base + '/version', { headers: hdr() });
+    if (!r.ok) throw new Error();
+  } catch (e) {
+    document.getElementById('sysDot').className = 'dot err';
+    document.getElementById('sysStatus').innerHTML = `⚠️ Clash接口异常，保护机制已暂停测速`;
+    return;
+  }
+
+  const nodesToTest = [...selected];
+  const concur = parseInt(document.getElementById('cfgConcur').value) || 5;
+  const timeout = 5000; 
+  
+  for (let i = 0; i < nodesToTest.length; i += concur) {
+    const batch = nodesToTest.slice(i, i + concur);
+    await Promise.all(batch.map(async node => {
+      let delay = -1; 
+      const pingTime = Date.now();
+      try {
+        const res = await fetch(`${base}/proxies/${encodeURIComponent(node)}/delay?timeout=${timeout}&url=http://www.gstatic.com/generate_204`, { headers: hdr() });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.delay) delay = data.delay;
+        }
+      } catch (e) {} 
+      savePing(node, delay, pingTime);
+    }));
+  }
+  renderTable();
+}
+
+// ==========================================
+// 4. 数据分桶聚合与渲染 
+// ==========================================
+
+// 核心基石：时间分桶降采样 (Time Bucketing)，抵消“火力全开”和“潜伏”带来的采样频率不平衡
+function computeBuckets(arr) {
+  if (!arr || !arr.length) return null;
+  const BUCKET_SIZE = 5 * 60 * 1000; // 每5分钟为一个基准统计桶
+  const buckets = {};
+  
+  arr.forEach(p => {
+    const bucketKey = Math.floor(p.t / BUCKET_SIZE);
+    if (!buckets[bucketKey]) buckets[bucketKey] = [];
+    buckets[bucketKey].push(p);
+  });
+
+  let totalLoss = 0, totalAvg = 0, validBucketCount = 0;
+  const bucketKeys = Object.keys(buckets);
+
+  bucketKeys.forEach(k => {
+    const b = buckets[k];
+    const tOuts = b.filter(x => x.v === -1).length;
+    totalLoss += (tOuts / b.length); 
+
+    const valids = b.filter(x => x.v !== -1);
+    if (valids.length > 0) {
+      totalAvg += (valids.reduce((a, x) => a + x.v, 0) / valids.length);
+      validBucketCount++;
+    }
+  });
+
+  return {
+    loss: totalLoss / bucketKeys.length, // 0.0 ~ 1.0
+    avg: validBucketCount > 0 ? (totalAvg / validBucketCount) : -1
+  };
+}
+
+function calcStats(arr, hours) {
+  if (!arr || !arr.length) return null;
+  const limit = Date.now() - hours * 3600 * 1000;
+  const win = arr.filter(p => p.t >= limit);
+  const res = computeBuckets(win);
+  if (!res) return null;
+  return { loss: Math.round(res.loss * 100), avg: Math.round(res.avg) };
+}
+
+// 5级细化颜色梯度热力图
+function calcHeatmap(arr) {
+  const days = [];
+  const todayStart = new Date(new Date().setHours(0,0,0,0)).getTime();
+  for (let i = 0; i < 7; i++) {
+    const dayStart = todayStart - i * 86400000;
+    const dayData = (arr || []).filter(p => p.t >= dayStart && p.t < dayStart + 86400000);
+    const res = computeBuckets(dayData);
+    
+    if (!res) days.push('w');
+    else {
+      const loss = res.loss;
+      if (loss === 1) days.push('b');           // 100% 彻底死机
+      else if (loss >= 0.51) days.push('r');    // >50% 基本瘫痪
+      else if (loss >= 0.16) days.push('o');    // 16~50% 严重卡顿 (橙色)
+      else if (loss > 0) days.push('y');        // 1~15% 偶发丢包
+      else days.push('g');                      // 0% 丝滑极佳
+    }
+  }
+  return days;
+}
+
+function renderLatestBadge(v) {
+  if (v === null || v === undefined) return `<span class="badge b"><div class="circle b"></div>等待测速</span>`;
+  if (v === -1) return `<span class="badge r latest-ping"><div class="circle r"></div>超时</span>`;
+  if (v < 200) return `<span class="badge g latest-ping"><div class="circle g"></div>${v}ms</span>`;
+  if (v < 400) return `<span class="badge y latest-ping"><div class="circle y"></div>${v}ms</span>`;
+  return `<span class="badge r latest-ping"><div class="circle r"></div>${v}ms</span>`;
+}
+
+function renderBadge(s) {
+  if (!s) return `<span class="badge b"><div class="circle b"></div>无数据</span>`;
+  if (s.loss === 100 || s.avg === -1) return `<span class="badge b"><div class="circle b"></div>超时断连</span>`;
+  if (s.loss === 0) return `<span class="badge g"><div class="circle g"></div>${s.avg}ms <span class="sub-text">(0% 丢包)</span></span>`;
+  if (s.loss < 15) return `<span class="badge y"><div class="circle y"></div>${s.avg}ms <span class="sub-text">(丢 ${s.loss}%)</span></span>`;
+  if (s.loss <= 50) return `<span class="badge o"><div class="circle o" style="background:var(--orange);"></div>${s.avg}ms <span class="sub-text">(丢 ${s.loss}%)</span></span>`;
+  return `<span class="badge r"><div class="circle r"></div>${s.avg}ms <span class="sub-text">(丢 ${s.loss}%)</span></span>`;
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  if (selected.size === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-dim);">请在左侧勾选需要监控的节点</td></tr>`;
+    return;
+  }
+
+  let rows = [...selected].map(name => {
+    const arr = historyMap[name] || [];
+    const latest = arr.length > 0 ? arr[arr.length - 1].v : null; 
+    return { name, latest, h1: calcStats(arr, 1), h24: calcStats(arr, 24), map: calcHeatmap(arr) };
+  });
+
+  // 严格排序：依据近1小时稳定性。保证看实时跳动时，列表不会上下乱窜
+  rows.sort((a, b) => {
+    const lossA = a.h1 ? a.h1.loss : 999;
+    const lossB = b.h1 ? b.h1.loss : 999;
+    if (lossA !== lossB) return lossA - lossB;
+    const avgA = (a.h1 && a.h1.avg !== -1) ? a.h1.avg : 9999;
+    const avgB = (b.h1 && b.h1.avg !== -1) ? b.h1.avg : 9999;
+    return avgA - avgB;
+  });
+
+  tbody.innerHTML = rows.map((r, index) => {
+    const isChampion = (index === 0 && r.h1 && r.h1.loss === 0);
+    return `
+    <tr>
+      <td>
+        <div class="td-name" title="${r.name}">
+          ${isChampion ? '<span class="trophy">🏆</span>' : ''}
+          <span style="${isChampion ? 'color: var(--green); font-weight: bold;' : ''}">${r.name}</span>
+        </div>
+      </td>
+      <td style="font-size: 15px;">${renderLatestBadge(r.latest)}</td>
+      <td>${renderBadge(r.h1)}</td>
+      <td>${renderBadge(r.h24)}</td>
+      <td><div class="heatmap">${r.map.map(c => `<div class="box ${c}"></div>`).join('')}</div></td>
+      <td><button class="btn-reset" title="抹除历史" onclick="resetNode('${r.name.replace(/'/g, "\\'")}')">🔄</button></td>
+    </tr>
+  `}).join('');
+}
+
+// ==========================================
+// 5. 自动加载配置与启动
+// ==========================================
+window.onload = () => {
+  if (localStorage.getItem('clash_host')) document.getElementById('cfgHost').value = localStorage.getItem('clash_host');
+  if (localStorage.getItem('clash_secret')) document.getElementById('cfgSecret').value = localStorage.getItem('clash_secret');
+  
+  // 绑定输入框变化自动保存
+  ['cfgHost', 'cfgSecret'].forEach(id => {
+    document.getElementById(id).addEventListener('input', e => {
+      localStorage.setItem('clash_' + id.replace('cfg', '').toLowerCase(), e.target.value);
+    });
+  });
+
+  // 打开页面直接尝试自动获取节点（因为数据在 IndexedDB 中持久化，选中的节点在 localStorage 中）
+  initApp();
+};
+</script>
+</body>
+</html>
